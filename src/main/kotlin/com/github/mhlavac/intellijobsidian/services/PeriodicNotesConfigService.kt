@@ -2,10 +2,10 @@ package com.github.mhlavac.intellijobsidian.services
 
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import java.nio.file.Files
 import java.nio.file.Path
@@ -53,20 +53,41 @@ data class VaultInfo(
 class PeriodicNotesConfigService(private val project: Project) {
 
     private val gson = Gson()
+
+    @Volatile
     private var cachedVaults: List<VaultInfo>? = null
 
+    @Volatile
+    private var loading = false
+
     companion object {
-        private const val CONFIG_PATH = ".obsidian/plugins/periodic-notes/data.json"
         private const val OBSIDIAN_DIR = ".obsidian"
     }
 
+    init {
+        // Pre-load vault config on a background thread so it's ready when
+        // annotators/line markers first access it, without blocking the EDT.
+        scheduleLoad()
+    }
+
+    private fun scheduleLoad() {
+        if (loading) return
+        loading = true
+        ApplicationManager.getApplication().executeOnPooledThread {
+            try {
+                loadAllVaults()
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     /**
-     * Get all vaults with periodic notes configuration
+     * Get all vaults with periodic notes configuration.
+     * Returns an empty list if the background load hasn't completed yet,
+     * so callers on the EDT are never blocked.
      */
     fun getAllVaults(): List<VaultInfo> {
-        if (cachedVaults == null) {
-            loadAllVaults()
-        }
         return cachedVaults ?: emptyList()
     }
 
@@ -223,17 +244,13 @@ class PeriodicNotesConfigService(private val project: Project) {
     private fun loadConfigFromPath(configPath: Path): PeriodicNotesData? {
         val file = VirtualFileManager.getInstance().findFileByNioPath(configPath)
         if (file == null) {
-            // Config file not found at path: $configPath
             return null
         }
 
         return try {
             val content = String(file.contentsToByteArray(), Charsets.UTF_8)
-            val config = gson.fromJson(content, PeriodicNotesData::class.java)
-            // Successfully loaded config from: $configPath
-            config
+            gson.fromJson(content, PeriodicNotesData::class.java)
         } catch (e: Exception) {
-            // Error parsing config at $configPath: ${e.message}
             null
         }
     }
@@ -296,6 +313,6 @@ class PeriodicNotesConfigService(private val project: Project) {
      */
     fun reloadConfig() {
         cachedVaults = null
-        loadAllVaults()
+        scheduleLoad()
     }
 }

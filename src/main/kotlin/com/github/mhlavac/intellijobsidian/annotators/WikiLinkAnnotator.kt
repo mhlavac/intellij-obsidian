@@ -1,11 +1,10 @@
 package com.github.mhlavac.intellijobsidian.annotators
 
-import com.github.mhlavac.intellijobsidian.util.ObsidianPathResolver
+import com.github.mhlavac.intellijobsidian.services.MarkdownFileIndexService
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
-import com.intellij.openapi.editor.colors.TextAttributesKey
+import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.markup.EffectType
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.util.TextRange
@@ -44,6 +43,8 @@ class WikiLinkAnnotator : Annotator {
             return
         }
 
+        val indexService = element.project.service<MarkdownFileIndexService>()
+
         // Find all [[...]] patterns in the text
         WIKI_LINK_PATTERN.findAll(text).forEach { matchResult ->
             val linkContent = matchResult.groupValues[1]
@@ -54,8 +55,8 @@ class WikiLinkAnnotator : Annotator {
 
             val textRange = TextRange(startOffset, endOffset)
 
-            // Try to resolve the link
-            val resolved = ObsidianPathResolver.findBestMatch(element.project, linkContent)
+            // Try to resolve the link using the cached index
+            val resolved = indexService.findBestMatch(linkContent)
 
             if (resolved != null) {
                 // Link is valid - highlight as hyperlink (blue, underlined)

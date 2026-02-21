@@ -8,7 +8,8 @@ import com.github.mhlavac.intellijobsidian.services.ObsidianVaultService
 class MyProjectActivity : ProjectActivity {
 
     override suspend fun execute(project: Project) {
-        // Trigger vault detection when project opens
-        project.service<ObsidianVaultService>().detectVault()
+        // Eagerly instantiate the vault service so its init{} runs on project open.
+        // No need to call detectVault() again — init{} already does it.
+        project.service<ObsidianVaultService>()
     }
 }

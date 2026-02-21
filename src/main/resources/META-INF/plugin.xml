@@ -10,6 +10,7 @@
     <resource-bundle>messages.MyBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
+        <projectService serviceImplementation="com.github.mhlavac.intellijobsidian.services.MarkdownFileIndexService"/>
         <toolWindow factoryClass="com.github.mhlavac.intellijobsidian.toolWindow.PeriodicNotesToolWindowFactory"
                     id="Periodic Notes"
                     anchor="right"/>

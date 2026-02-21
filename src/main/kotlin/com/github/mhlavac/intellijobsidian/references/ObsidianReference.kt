@@ -1,6 +1,7 @@
 package com.github.mhlavac.intellijobsidian.references
 
-import com.github.mhlavac.intellijobsidian.util.ObsidianPathResolver
+import com.github.mhlavac.intellijobsidian.services.MarkdownFileIndexService
+import com.intellij.openapi.components.service
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReferenceBase
@@ -25,7 +26,7 @@ class ObsidianReference(
      * @return The resolved PsiFile, or null if not found
      */
     override fun resolve(): PsiElement? {
-        return ObsidianPathResolver.findBestMatch(element.project, linkText)
+        return element.project.service<MarkdownFileIndexService>().findBestMatch(linkText)
     }
 
     /**

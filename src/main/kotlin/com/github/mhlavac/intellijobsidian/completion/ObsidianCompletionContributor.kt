@@ -1,20 +1,19 @@
 package com.github.mhlavac.intellijobsidian.completion
 
+import com.github.mhlavac.intellijobsidian.services.MarkdownFileIndexService
 import com.github.mhlavac.intellijobsidian.util.ObsidianPathResolver
 import com.intellij.codeInsight.completion.*
 import com.intellij.codeInsight.lookup.LookupElementBuilder
+import com.intellij.openapi.components.service
 import com.intellij.patterns.PlatformPatterns
 import com.intellij.util.ProcessingContext
 import com.intellij.icons.AllIcons
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.psi.PsiManager
-import com.intellij.openapi.project.Project
 
 /**
  * Provides auto-completion for Obsidian-style [[WikiLinks]].
  *
  * When a user types [[, this contributor suggests all markdown files in the project.
- * Performance optimized: only scans when actually inside [[, with result caching.
+ * Uses MarkdownFileIndexService for cached file lookups.
  */
 class ObsidianCompletionContributor : CompletionContributor() {
 
@@ -25,34 +24,6 @@ class ObsidianCompletionContributor : CompletionContributor() {
             PlatformPatterns.psiElement(),
             WikiLinkCompletionProvider()
         )
-    }
-
-    companion object {
-        // Simple cache to avoid rescanning files on every keystroke
-        private var cachedFiles: List<VirtualFile>? = null
-        private var cacheProject: Project? = null
-
-        fun getCachedMarkdownFiles(project: Project): List<VirtualFile> {
-            // Invalidate cache if project changed
-            if (cacheProject != project) {
-                cachedFiles = null
-                cacheProject = project
-            }
-
-            // Return cached result if available
-            if (cachedFiles != null) {
-                return cachedFiles!!
-            }
-
-            // Scan and cache using VFS search (catches @ and emoji files)
-            val files = ObsidianPathResolver.getAllMarkdownFiles(project)
-            cachedFiles = files
-            return files
-        }
-
-        fun invalidateCache() {
-            cachedFiles = null
-        }
     }
 
     private class WikiLinkCompletionProvider : CompletionProvider<CompletionParameters>() {
@@ -71,18 +42,22 @@ class ObsidianCompletionContributor : CompletionContributor() {
             }
 
             val project = position.project
+            val indexService = project.service<MarkdownFileIndexService>()
 
             // Get the actual file being edited (use originalFile for the real path)
             val currentFile = parameters.originalFile.virtualFile
 
-            // IMPORTANT: Detect the vault root from the current file, not from project.baseDir
-            // This fixes multi-vault setups where project.baseDir != vault root
+            // Detect the vault root from the current file for multi-vault support
             val vaultRoot = ObsidianPathResolver.detectVaultRoot(currentFile)
 
-            // PERFORMANCE: Use cached file list for THIS VAULT only
-            val markdownFiles = ObsidianPathResolver.getAllMarkdownFilesInVault(project, vaultRoot)
+            // Use cached file list, scoped to vault if available
+            val markdownFiles = if (vaultRoot != null) {
+                indexService.getMarkdownFilesInDirectory(vaultRoot)
+            } else {
+                indexService.getAllMarkdownFiles()
+            }
 
-            // PERFORMANCE: Limit results to prevent UI slowdown with large projects
+            // Limit results to prevent UI slowdown with large projects
             // IntelliJ will filter based on what the user types anyway
             val maxResults = 500
             var count = 0

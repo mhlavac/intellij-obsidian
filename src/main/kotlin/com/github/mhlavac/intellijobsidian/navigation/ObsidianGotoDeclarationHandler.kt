@@ -1,7 +1,9 @@
 package com.github.mhlavac.intellijobsidian.navigation
 
+import com.github.mhlavac.intellijobsidian.services.MarkdownFileIndexService
 import com.github.mhlavac.intellijobsidian.util.ObsidianPathResolver
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
+import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.PsiElement
 
@@ -22,8 +24,13 @@ class ObsidianGotoDeclarationHandler : GotoDeclarationHandler {
     ): Array<PsiElement>? {
         if (sourceElement == null || editor == null) return null
 
+        // Only handle Markdown files — without this guard, the handler fires for
+        // every language (Go, Java, etc.) causing unnecessary overhead
+        val file = sourceElement.containingFile ?: return null
+        if (file.fileType.name != "Markdown") return null
+
         // Get the current file to detect vault root
-        val currentFile = sourceElement.containingFile?.virtualFile
+        val currentFile = file.virtualFile
 
         // Detect vault root for multi-vault support
         val vaultRoot = ObsidianPathResolver.detectVaultRoot(currentFile)
@@ -48,12 +55,9 @@ class ObsidianGotoDeclarationHandler : GotoDeclarationHandler {
             if (offset >= matchStartAbsolute && offset <= matchEndAbsolute) {
                 val linkText = match.groupValues[1]
 
-                // Resolve the link within the detected vault
-                val targetFile = ObsidianPathResolver.findBestMatchInVault(
-                    sourceElement.project,
-                    linkText,
-                    vaultRoot
-                )
+                // Resolve the link using the cached index service
+                val indexService = sourceElement.project.service<MarkdownFileIndexService>()
+                val targetFile = indexService.findBestMatch(linkText, vaultRoot)
 
                 if (targetFile != null) {
                     return arrayOf(targetFile)

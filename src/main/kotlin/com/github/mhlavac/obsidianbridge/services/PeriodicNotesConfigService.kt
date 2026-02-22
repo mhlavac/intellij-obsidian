@@ -7,15 +7,18 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.util.SimpleModificationTracker
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 import kotlin.io.path.pathString
@@ -62,17 +65,29 @@ class PeriodicNotesConfigService(private val project: Project) : Disposable {
     private val gson = Gson()
     private val logger = Logger.getInstance(PeriodicNotesConfigService::class.java)
 
-    // Thread-safe cache using CachedValuesManager - automatically invalidates on VFS changes
+    // Modification tracker that actually invalidates caches when .obsidian content changes
+    private val obsidianConfigTracker = SimpleModificationTracker()
+
+    // Thread-safe cache using CachedValuesManager - invalidates on VFS structure changes or .obsidian content changes
     private val vaultsCache: CachedValue<List<VaultInfo>> = CachedValuesManager.getManager(project).createCachedValue {
         CachedValueProvider.Result.create(
             loadAllVaultsInternal(),
-            VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS  // Invalidate on any VFS structure change
+            VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+            obsidianConfigTracker
         )
     }
 
-    // Additional manual invalidation tracking for .obsidian changes
-    @Volatile
-    private var forceInvalidate = false
+    // Cached check for whether any Obsidian vault exists (avoids recursive VFS walk on every action update)
+    private val hasObsidianVaultCache: CachedValue<Boolean> = CachedValuesManager.getManager(project).createCachedValue {
+        CachedValueProvider.Result.create(
+            hasAnyObsidianVaultInternal(),
+            VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS,
+            obsidianConfigTracker
+        )
+    }
+
+    // Cache for wiki-link resolution: key = "linkText||vaultRootPath"
+    private val linkResolutionCache = ConcurrentHashMap<String, CachedValue<PsiFile?>>()
 
     companion object {
         private const val CONFIG_PATH = ".obsidian/plugins/periodic-notes/data.json"
@@ -80,30 +95,25 @@ class PeriodicNotesConfigService(private val project: Project) : Disposable {
     }
 
     init {
-        // Subscribe to VFS events to invalidate cache when .obsidian files change
+        // Subscribe to VFS events to invalidate caches when .obsidian files change
         project.messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
             override fun after(events: List<VFileEvent>) {
-                // Check if any event affects .obsidian directories
                 val affectsObsidian = events.any { event ->
                     event.path?.contains(OBSIDIAN_DIR) == true
                 }
                 if (affectsObsidian) {
                     logger.debug("Obsidian config changed, invalidating vault cache")
-                    forceInvalidate = true
+                    obsidianConfigTracker.incModificationCount()
+                    linkResolutionCache.clear()
                 }
             }
         })
     }
 
     /**
-     * Get all vaults with periodic notes configuration (thread-safe)
+     * Get all vaults with periodic notes configuration (thread-safe, cached)
      */
     fun getAllVaults(): List<VaultInfo> {
-        // Check for manual invalidation
-        if (forceInvalidate) {
-            forceInvalidate = false
-            // The CachedValue will recompute on next access after VFS modification tracker changes
-        }
         return vaultsCache.value
     }
 
@@ -333,8 +343,8 @@ class PeriodicNotesConfigService(private val project: Project) : Disposable {
      * Reload all vault configurations (forces cache invalidation)
      */
     fun reloadConfig() {
-        forceInvalidate = true
-        // Accessing the cache will trigger recomputation
+        obsidianConfigTracker.incModificationCount()
+        linkResolutionCache.clear()
         getAllVaults()
     }
 
@@ -359,10 +369,14 @@ class PeriodicNotesConfigService(private val project: Project) : Disposable {
     }
 
     /**
-     * Check if project has any Obsidian vaults (regardless of periodic notes)
-     * This walks up from content roots looking for .obsidian directories
+     * Check if project has any Obsidian vaults (regardless of periodic notes).
+     * Result is cached and only recomputed on VFS structure changes.
      */
     fun hasAnyObsidianVault(): Boolean {
+        return hasObsidianVaultCache.value
+    }
+
+    private fun hasAnyObsidianVaultInternal(): Boolean {
         val contentRoots = ProjectRootManager.getInstance(project).contentRoots
         return contentRoots.any { root ->
             hasObsidianDir(root)
@@ -375,6 +389,22 @@ class PeriodicNotesConfigService(private val project: Project) : Disposable {
         return dir.children?.any { child ->
             child.isDirectory && !child.name.startsWith(".") && hasObsidianDir(child, depth + 1)
         } ?: false
+    }
+
+    /**
+     * Get a cached wiki-link resolution result. The cache auto-invalidates on VFS structure changes.
+     */
+    fun getCachedLinkResolution(linkText: String, vaultRootPath: String?, resolver: () -> PsiFile?): PsiFile? {
+        val key = "$linkText||$vaultRootPath"
+        val cachedValue = linkResolutionCache.getOrPut(key) {
+            CachedValuesManager.getManager(project).createCachedValue {
+                CachedValueProvider.Result.create(
+                    resolver(),
+                    VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS
+                )
+            }
+        }
+        return cachedValue.value
     }
 
     override fun dispose() {

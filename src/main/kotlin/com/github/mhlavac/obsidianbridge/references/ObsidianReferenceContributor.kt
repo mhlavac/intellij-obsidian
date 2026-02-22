@@ -5,7 +5,6 @@ import com.intellij.patterns.PlatformPatterns
 import com.intellij.psi.*
 import com.intellij.util.ProcessingContext
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
-import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
 
 /**
  * Contributes references for Obsidian-style [[WikiLinks]].
@@ -23,17 +22,11 @@ import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
 class ObsidianReferenceContributor : PsiReferenceContributor() {
 
     override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {
-        // Register for Markdown PARAGRAPH elements
-        // Markdown parses [[Link]] as SHORT_REFERENCE_LINK, so we check the full paragraph text
+        // Register for Markdown PARAGRAPH elements only.
+        // TEXT elements are children of PARAGRAPHs, so registering on both would cause
+        // duplicate resolution calls per wiki link.
         registrar.registerReferenceProvider(
             PlatformPatterns.psiElement(MarkdownElementTypes.PARAGRAPH),
-            ObsidianReferenceProvider(),
-            PsiReferenceRegistrar.HIGHER_PRIORITY
-        )
-
-        // Also register for TEXT elements as a fallback for inline code or other contexts
-        registrar.registerReferenceProvider(
-            PlatformPatterns.psiElement(MarkdownTokenTypes.TEXT),
             ObsidianReferenceProvider(),
             PsiReferenceRegistrar.HIGHER_PRIORITY
         )

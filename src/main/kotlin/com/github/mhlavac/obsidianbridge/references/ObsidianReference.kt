@@ -37,11 +37,9 @@ class ObsidianReference(
     }
 
     /**
-     * Determines if the reference resolves to a valid target.
-     * Used for highlighting unresolved references.
+     * Soft reference: navigation only. Error highlighting for unresolved links
+     * is handled by WikiLinkAnnotator, so the reference system doesn't need
+     * to eagerly resolve every link.
      */
-    override fun isSoft(): Boolean {
-        // Return false to show unresolved links as errors
-        return false
-    }
+    override fun isSoft(): Boolean = true
 }

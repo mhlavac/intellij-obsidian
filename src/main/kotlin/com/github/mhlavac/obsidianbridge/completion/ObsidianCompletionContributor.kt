@@ -34,14 +34,19 @@ class ObsidianCompletionContributor : CompletionContributor() {
         private const val MAX_COMPLETION_RESULTS = 500
 
         /**
-         * Get cached markdown files for a project using CachedValuesManager.
-         * This is project-scoped and automatically invalidates when VFS changes.
-         * No memory leak: CachedValuesManager is tied to project lifecycle.
+         * Get cached markdown files for a vault using CachedValuesManager.
+         * Uses the vault root VirtualFile as cache key (VirtualFile is a UserDataHolder).
+         * Falls back to project-scoped cache when no vault root is available.
          */
-        fun getCachedMarkdownFiles(project: Project): List<VirtualFile> {
-            return CachedValuesManager.getManager(project).getCachedValue(project) {
+        fun getCachedMarkdownFilesForVault(project: Project, vaultRoot: VirtualFile?): List<VirtualFile> {
+            val cacheHolder: com.intellij.openapi.util.UserDataHolder = vaultRoot ?: project
+            return CachedValuesManager.getManager(project).getCachedValue(cacheHolder) {
                 CachedValueProvider.Result.create(
-                    ObsidianPathResolver.getAllMarkdownFiles(project),
+                    if (vaultRoot != null) {
+                        ObsidianPathResolver.getAllMarkdownFilesInVault(project, vaultRoot)
+                    } else {
+                        ObsidianPathResolver.getAllMarkdownFiles(project)
+                    },
                     VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS
                 )
             }
@@ -72,8 +77,8 @@ class ObsidianCompletionContributor : CompletionContributor() {
             // This fixes multi-vault setups where project.baseDir != vault root
             val vaultRoot = ObsidianPathResolver.detectVaultRoot(currentFile)
 
-            // PERFORMANCE: Use cached file list for THIS VAULT only
-            val markdownFiles = ObsidianPathResolver.getAllMarkdownFilesInVault(project, vaultRoot)
+            // PERFORMANCE: Use cached file list for this vault
+            val markdownFiles = getCachedMarkdownFilesForVault(project, vaultRoot)
 
             // PERFORMANCE: Limit results to prevent UI slowdown with large projects
             // IntelliJ will filter based on what the user types anyway

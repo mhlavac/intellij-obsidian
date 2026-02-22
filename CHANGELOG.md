@@ -1,6 +1,6 @@
 <!-- Keep a Changelog guide -> https://keepachangelog.com -->
 
-# intellij-obsidian Changelog
+# Obsidian Bridge Changelog
 
 ## [Unreleased]
 ### Added

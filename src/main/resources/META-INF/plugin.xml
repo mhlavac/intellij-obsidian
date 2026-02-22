@@ -1,19 +1,19 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
 <idea-plugin>
-    <id>com.github.mhlavac.intellijobsidian</id>
+    <id>com.github.mhlavac.obsidianbridge</id>
     <name>Obsidian Bridge</name>
     <vendor>mhlavac</vendor>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>org.intellij.plugins.markdown</depends>
 
-    <resource-bundle>messages.MyBundle</resource-bundle>
+    <resource-bundle>messages.ObsidianBridgeBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow factoryClass="com.github.mhlavac.intellijobsidian.toolWindow.PeriodicNotesToolWindowFactory"
+        <toolWindow factoryClass="com.github.mhlavac.obsidianbridge.toolWindow.PeriodicNotesToolWindowFactory"
                     id="Periodic Notes"
                     anchor="right"/>
-        <postStartupActivity implementation="com.github.mhlavac.intellijobsidian.startup.MyProjectActivity" />
+        <postStartupActivity implementation="com.github.mhlavac.obsidianbridge.startup.MyProjectActivity" />
 
         <!-- Notification group for Obsidian -->
         <notificationGroup id="Obsidian Notifications" displayType="BALLOON"/>
@@ -21,30 +21,30 @@
         <!-- WikiLink Support -->
         <psi.referenceContributor
                 language="Markdown"
-                implementation="com.github.mhlavac.intellijobsidian.references.ObsidianReferenceContributor"/>
+                implementation="com.github.mhlavac.obsidianbridge.references.ObsidianReferenceContributor"/>
 
         <!-- WikiLink Documentation (hover tooltips) -->
         <lang.documentationProvider
                 language="Markdown"
-                implementationClass="com.github.mhlavac.intellijobsidian.documentation.ObsidianDocumentationProvider"/>
+                implementationClass="com.github.mhlavac.obsidianbridge.documentation.ObsidianDocumentationProvider"/>
 
         <!-- WikiLink Navigation (Cmd+Click) -->
         <gotoDeclarationHandler
-                implementation="com.github.mhlavac.intellijobsidian.navigation.ObsidianGotoDeclarationHandler"/>
+                implementation="com.github.mhlavac.obsidianbridge.navigation.ObsidianGotoDeclarationHandler"/>
 
         <completion.contributor
                 language="Markdown"
-                implementationClass="com.github.mhlavac.intellijobsidian.completion.ObsidianCompletionContributor"/>
+                implementationClass="com.github.mhlavac.obsidianbridge.completion.ObsidianCompletionContributor"/>
 
         <!-- WikiLink Highlighting -->
         <annotator
                 language="Markdown"
-                implementationClass="com.github.mhlavac.intellijobsidian.annotators.WikiLinkAnnotator"/>
+                implementationClass="com.github.mhlavac.obsidianbridge.annotators.WikiLinkAnnotator"/>
 
         <!-- Daily Note Line Markers -->
         <codeInsight.lineMarkerProvider
                 language="Markdown"
-                implementationClass="com.github.mhlavac.intellijobsidian.markers.DailyNoteLineMarkerProvider"/>
+                implementationClass="com.github.mhlavac.obsidianbridge.markers.DailyNoteLineMarkerProvider"/>
     </extensions>
 
     <actions>
@@ -53,35 +53,35 @@
             <add-to-group group-id="ToolsMenu" anchor="last"/>
 
             <action id="ObsidianBridge.OpenDailyNote"
-                    class="com.github.mhlavac.intellijobsidian.actions.OpenDailyNoteAction"
+                    class="com.github.mhlavac.obsidianbridge.actions.OpenDailyNoteAction"
                     text="Periodic Note - Open Daily Note"
                     description="Open or create today's daily note">
                 <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt D"/>
             </action>
 
             <action id="ObsidianBridge.OpenWeeklyNote"
-                    class="com.github.mhlavac.intellijobsidian.actions.OpenWeeklyNoteAction"
+                    class="com.github.mhlavac.obsidianbridge.actions.OpenWeeklyNoteAction"
                     text="Periodic Note - Open Weekly Note"
                     description="Open or create this week's weekly note">
                 <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt W"/>
             </action>
 
             <action id="ObsidianBridge.OpenMonthlyNote"
-                    class="com.github.mhlavac.intellijobsidian.actions.OpenMonthlyNoteAction"
+                    class="com.github.mhlavac.obsidianbridge.actions.OpenMonthlyNoteAction"
                     text="Periodic Note - Open Monthly Note"
                     description="Open or create this month's monthly note">
                 <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt M"/>
             </action>
 
             <action id="ObsidianBridge.OpenQuarterlyNote"
-                    class="com.github.mhlavac.intellijobsidian.actions.OpenQuarterlyNoteAction"
+                    class="com.github.mhlavac.obsidianbridge.actions.OpenQuarterlyNoteAction"
                     text="Periodic Note - Open Quarterly Note"
                     description="Open or create this quarter's quarterly note">
                 <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt Q"/>
             </action>
 
             <action id="ObsidianBridge.OpenYearlyNote"
-                    class="com.github.mhlavac.intellijobsidian.actions.OpenYearlyNoteAction"
+                    class="com.github.mhlavac.obsidianbridge.actions.OpenYearlyNoteAction"
                     text="Periodic Note - Open Yearly Note"
                     description="Open or create this year's yearly note">
                 <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt Y"/>
@@ -90,7 +90,7 @@
 
         <!-- Quick access to Daily Note in toolbar -->
         <action id="ObsidianBridge.OpenDailyNoteToolbar"
-                class="com.github.mhlavac.intellijobsidian.actions.OpenDailyNoteAction"
+                class="com.github.mhlavac.obsidianbridge.actions.OpenDailyNoteAction"
                 text="Open Daily Note"
                 description="Open or create today's daily note">
             <add-to-group group-id="NavBarToolBar" anchor="first"/>

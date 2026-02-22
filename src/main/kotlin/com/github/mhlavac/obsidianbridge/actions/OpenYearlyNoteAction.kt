@@ -5,15 +5,15 @@ import com.github.mhlavac.obsidianbridge.services.PeriodType
 import com.github.mhlavac.obsidianbridge.util.PeriodicNotesUtil
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
-import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
 import java.nio.file.Path
 import java.time.LocalDate
 import kotlin.io.path.Path
 
-class OpenYearlyNoteAction : AnAction() {
+class OpenYearlyNoteAction : DumbAwareAction() {
 
     override fun update(e: AnActionEvent) {
         val project = e.project

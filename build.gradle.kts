@@ -1,5 +1,6 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
@@ -161,6 +162,12 @@ intellijPlatformTesting {
             plugins {
                 robotServerPlugin()
             }
+        }
+
+        // Launch GoLand with the plugin for manual testing
+        register("runIdeForGoLand") {
+            type = IntelliJPlatformType.GoLand
+            version = "2025.3.3"
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.github.mhlavac.obsidianbridge.util
 
+import com.github.mhlavac.obsidianbridge.services.PeriodicNotesConfigService
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VirtualFile
@@ -123,6 +125,7 @@ object ObsidianPathResolver {
 
     /**
      * Finds the best matching file for an Obsidian link within a specific vault.
+     * Results are cached and auto-invalidated on VFS/PSI changes.
      *
      * @param project The current project
      * @param linkText The text inside [[brackets]]
@@ -130,18 +133,22 @@ object ObsidianPathResolver {
      * @return The best matching PsiFile, or null if no match found
      */
     fun findBestMatchInVault(project: Project, linkText: String, vaultRoot: VirtualFile?): PsiFile? {
-        // 1. Clean link - remove alias part (everything after |)
         val cleanLink = linkText.substringBefore("|").trim()
+        if (cleanLink.isEmpty()) return null
 
-        if (cleanLink.isEmpty()) {
-            return null
+        val configService = project.service<PeriodicNotesConfigService>()
+        return configService.getCachedLinkResolution(cleanLink, vaultRoot?.path) {
+            resolveWikiLinkUncached(project, cleanLink, vaultRoot)
         }
+    }
 
-        // 2. Extract filename from link (last part after /)
+    /**
+     * Uncached wiki-link resolution logic. Called by the cache on miss.
+     */
+    private fun resolveWikiLinkUncached(project: Project, cleanLink: String, vaultRoot: VirtualFile?): PsiFile? {
         val filename = cleanLink.substringAfterLast("/")
         val filenameWithExt = if (filename.endsWith(".md")) filename else "$filename.md"
 
-        // 3. Find all PsiFiles with this name
         var potentialFiles: Array<out PsiFile> = FilenameIndex.getFilesByName(
             project,
             filenameWithExt,
@@ -157,7 +164,6 @@ object ObsidianPathResolver {
                 getAllMarkdownFiles(project)
             }
 
-            // Filter files that match our filename
             val matchingFiles = allMarkdownFiles.mapNotNull { virtualFile ->
                 val psiFile = PsiManager.getInstance(project).findFile(virtualFile)
                 if (psiFile != null && psiFile.name == filenameWithExt) {
@@ -170,14 +176,11 @@ object ObsidianPathResolver {
             potentialFiles = matchingFiles
         }
 
-        if (potentialFiles.isEmpty()) {
-            return null
-        }
+        if (potentialFiles.isEmpty()) return null
 
-        // 4. Sort PsiFiles by best match first
         val sortedFiles: List<PsiFile> = potentialFiles.sortedWith(compareBy(
-            { psiFile -> !matchesPath(psiFile.virtualFile, cleanLink) }, // Exact path matches first
-            { psiFile -> psiFile.virtualFile.path.length }  // Then shortest path
+            { psiFile -> !matchesPath(psiFile.virtualFile, cleanLink) },
+            { psiFile -> psiFile.virtualFile.path.length }
         ))
 
         return sortedFiles.firstOrNull()
